@@ -69,13 +69,11 @@ def save_indicator(dataframe, indicator_name, preview_rows=20):
 
         print(f"\n--- {indicator_name.upper()} ---")
 
-        # Affichage limité pour éviter de surcharger les logs
         cached_df.limit(preview_rows).show(
             preview_rows,
             truncate=False
         )
 
-        # Enregistrement dans HDFS
         (
             cached_df.write
             .mode("overwrite")
@@ -513,32 +511,25 @@ try:
         df
         .filter(col("acq_date").isNotNull())
         .withColumn(
-            "month_number",
-            month("acq_date")
-        )
-        .withColumn(
             "season",
             when(
-                col("month_number").isin(3, 4, 5),
+                month("acq_date").isin(3, 4, 5),
                 "Spring"
             )
             .when(
-                col("month_number").isin(6, 7, 8),
+                month("acq_date").isin(6, 7, 8),
                 "Summer"
             )
             .when(
-                col("month_number").isin(9, 10, 11),
+                month("acq_date").isin(9, 10, 11),
                 "Autumn"
             )
             .otherwise("Winter")
         )
-        # Décembre est rattaché à l'hiver de l'année suivante.
+        # L'année correspond à l'année réelle d'acquisition.
         .withColumn(
             "season_year",
-            when(
-                col("month_number") == 12,
-                year("acq_date") + 1
-            ).otherwise(year("acq_date"))
+            year("acq_date")
         )
         .groupBy(
             "country",
@@ -709,3 +700,4 @@ finally:
         df.unpersist()
 
     spark.stop()
+
