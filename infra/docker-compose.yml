@@ -156,6 +156,8 @@ services:
 
     volumes:
       - ./configs/hadoop:/opt/hadoop-conf:ro
+      - ../streaming:/opt/spark-apps
+      - ../batch:/opt/spark-batch-apps
 
     environment:
       HADOOP_CONF_DIR: /opt/hadoop-conf
@@ -192,6 +194,8 @@ services:
 
     volumes:
       - ./configs/hadoop:/opt/hadoop-conf:ro
+      - ../streaming:/opt/spark-apps
+      - ../batch:/opt/spark-batch-apps
 
     environment:
       HADOOP_CONF_DIR: /opt/hadoop-conf
@@ -228,9 +232,36 @@ services:
 
     volumes:
       - ./configs/hadoop:/opt/hadoop-conf:ro
+      - ../streaming:/opt/spark-apps
+      - ../batch:/opt/spark-batch-apps
 
     environment:
       HADOOP_CONF_DIR: /opt/hadoop-conf
+
+    networks:
+      - firewatch-net
+
+
+  # ==================================================
+  # 8. POSTGRESQL - BASE DE RESTITUTION
+  # ==================================================
+  postgres:
+    image: postgres:16.6
+    container_name: firewatch-postgres
+    hostname: postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: firewatch
+      POSTGRES_USER: firewatch
+      POSTGRES_PASSWORD: firewatch
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
 
     networks:
       - firewatch-net
@@ -244,6 +275,7 @@ volumes:
   hadoop_namenode:
   hadoop_datanode1:
   hadoop_datanode2:
+  postgres_data:
 
 
 # ==================================================

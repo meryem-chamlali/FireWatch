@@ -218,3 +218,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# FireWatch dashboard environment
+.venv-dashboard/
+
+
+# FireWatch
+.venv-dashboard/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env

@@ -1,0 +1,6 @@
+streamlit
+pandas
+plotly>=5.24
+sqlalchemy
+psycopg2-binary
+python-dotenv
