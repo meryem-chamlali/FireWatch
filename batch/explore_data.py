@@ -1,9 +1,7 @@
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, sum as spark_sum, when
 
-# ==================================================
 # 1. INITIALISATION DE SPARK
-# ==================================================
 
 spark = (
     SparkSession.builder
@@ -17,39 +15,33 @@ input_path = "hdfs://namenode:9000/raw/detections"
 
 try:
 
-    # ==================================================
     # 2. LECTURE DES DONNEES DEPUIS HDFS
-    # ==================================================
 
     df = spark.read.parquet(input_path).cache()
 
     print("\n========== EXPLORATION FIREWATCH ==========")
-
-    # ==================================================
+    
     # 3. NOMBRE TOTAL D'EVENEMENTS
-    # ==================================================
+  
 
     total = df.count()
 
     print(f"\nNombre total d'evenements : {total}")
 
-    # ==================================================
     # 4. AFFICHAGE DES EXEMPLES
-    # ==================================================
+
 
     print("\nExemples de donnees :")
     df.show(10, truncate=False)
 
-    # ==================================================
     # 5. STRUCTURE DES DONNEES
-    # ==================================================
+    
 
     print("\nStructure des donnees :")
     df.printSchema()
 
-    # ==================================================
     # 6. STATISTIQUES DESCRIPTIVES
-    # ==================================================
+  
 
     print("\nStatistiques descriptives :")
 
@@ -61,9 +53,8 @@ try:
         "frp"
     ).describe().show()
 
-    # ==================================================
     # 7. VERIFICATION DES VALEURS MANQUANTES
-    # ==================================================
+  
 
     print("\nValeurs manquantes :")
 
@@ -76,9 +67,8 @@ try:
 
     missing.show(truncate=False)
 
-    # ==================================================
     # 8. EVENEMENTS PAR PAYS
-    # ==================================================
+
 
     print("\nEvenements par pays :")
 
@@ -86,10 +76,9 @@ try:
         .count() \
         .orderBy("country") \
         .show()
-
-    # ==================================================
+    
     # 9. EVENEMENTS PAR ANNEE ET PAR PAYS
-    # ==================================================
+
 
     print("\nEvenements par annee et pays :")
 
@@ -98,9 +87,9 @@ try:
         .orderBy("year", "country") \
         .show(30, truncate=False)
 
-    # ==================================================
+
     # 10. VERIFICATION DES IDENTIFIANTS ET DES DOUBLONS
-    # ==================================================
+    
 
     print("\nVerification des identifiants nuls :")
 
@@ -157,9 +146,9 @@ try:
         .orderBy("count") \
         .show()
 
-    # ==================================================
+
     # 11. VERIFICATION DES COORDONNEES ET DU FRP
-    # ==================================================
+    
 
     print("\nVerification des donnees invalides :")
 
@@ -186,9 +175,9 @@ try:
         print("\nExemples de donnees invalides :")
         invalid.show(10, truncate=False)
 
-    # ==================================================
+  
     # 12. VERIFICATION DES ANNEES ET DES PAYS
-    # ==================================================
+
 
     print("\nVerification des annees et des pays :")
 
@@ -210,9 +199,9 @@ try:
     if unexpected_count > 0:
         unexpected.show(10, truncate=False)
 
-    # ==================================================
+   
     # 13. FIN DE L'EXPLORATION
-    # ==================================================
+
 
     print("\n==========================================")
     print("Exploration des donnees terminee !")
@@ -220,9 +209,8 @@ try:
 
 finally:
 
-    # ==================================================
     # 14. LIBERATION DES RESSOURCES
-    # ==================================================
+   
 
     if "df" in locals():
         df.unpersist()
