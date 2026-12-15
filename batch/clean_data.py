@@ -12,9 +12,7 @@ from pyspark.sql.functions import (
     coalesce
 )
 
-# ============================================================
 # 1. INITIALISATION DE SPARK
-# ============================================================
 
 spark = (
     SparkSession.builder
@@ -24,9 +22,8 @@ spark = (
 
 spark.sparkContext.setLogLevel("WARN")
 
-# ============================================================
 # 2. CHEMINS HDFS
-# ============================================================
+
 
 input_path = "hdfs://namenode:9000/raw/detections"
 
@@ -34,9 +31,9 @@ output_path = "hdfs://namenode:9000/processed/clean/detections"
 
 try:
 
-    # ========================================================
+   
     # 3. LECTURE DES DONNEES BRUTES
-    # ========================================================
+  
 
     df = spark.read.parquet(input_path)
 
@@ -58,9 +55,9 @@ try:
     print("\n========== AVANT NETTOYAGE ==========")
     print(f"Nombre total de lignes : {total_before}")
 
-    # ========================================================
+    
     # 4. IDENTIFIANTS MANQUANTS
-    # ========================================================
+   
 
     missing_ids = df.filter(
         col("event_id").isNull() | (col("event_id") == "")
@@ -72,9 +69,8 @@ try:
 
     print(f"Identifiants manquants : {missing_ids}")
 
-    # ========================================================
     # 5. SUPPRESSION DES DOUBLONS
-    # ========================================================
+  
 
     before_dedup = df_clean.count()
 
@@ -86,9 +82,8 @@ try:
 
     print(f"Doublons supprimés : {duplicates_removed}")
 
-    # ========================================================
     # 6. VERIFICATION DES COORDONNEES
-    # ========================================================
+  
 
     invalid_coordinates = df_clean.filter(
         col("latitude").isNull()
@@ -120,9 +115,8 @@ try:
 
     print(f"Coordonnées invalides : {invalid_coordinates}")
 
-    # ========================================================
     # 7. VERIFICATION DES PAYS ET DES ANNEES
-    # ========================================================
+  
 
     invalid_year_country = df_clean.filter(
         col("year").isNull()
@@ -138,13 +132,8 @@ try:
 
     print(f"Années ou pays invalides : {invalid_year_country}")
 
-    # ========================================================
     # 8. COHERENCE GEOGRAPHIQUE PAR PAYS
-    # ========================================================
-
-    # Enveloppes géographiques larges pour inclure les territoires
-    # insulaires : Canaries, Baléares, Açores et Madère.
-    # Ces limites sont des contrôles approximatifs.
+  
 
     geographic_valid = (
         when(
@@ -173,9 +162,8 @@ try:
         f"{country_coordinate_errors}"
     )
 
-    # ========================================================
     # 9. VERIFICATION DE LA FRP
-    # ========================================================
+  
 
     missing_frp = df_clean.filter(
         col("frp").isNull() | isnan(col("frp"))
@@ -204,9 +192,9 @@ try:
         )
     )
 
-    # ========================================================
+
     # 10. DETECTION ET MARQUAGE DES VALEURS EXTREMES DE FRP
-    # ========================================================
+
 
     # Calcul du 99e percentile séparément pour chaque pays.
     # Les FRP manquantes ne participent pas au calcul.
@@ -253,9 +241,9 @@ try:
     # Supprimer la colonne technique des seuils.
     df_clean = df_clean.drop("frp_p99")
 
-    # ========================================================
+
     # 11. VERIFICATION DES DATES
-    # ========================================================
+   
 
     df_clean = df_clean.withColumn(
         "__parsed_date",
@@ -282,9 +270,9 @@ try:
 
     df_clean = df_clean.drop("__parsed_date")
 
-    # ========================================================
+   
     # 12. VERIFICATION DE L'HEURE D'ACQUISITION
-    # ========================================================
+    
 
     df_clean = df_clean.withColumn(
         "__acq_time_num",
@@ -316,9 +304,9 @@ try:
 
     df_clean = df_clean.drop("__acq_time_num")
 
-    # ========================================================
+   
     # 13. VERIFICATION DES TEMPERATURES
-    # ========================================================
+
 
     missing_ti4 = df_clean.filter(
         col("bright_ti4").isNull() | isnan(col("bright_ti4"))
@@ -374,9 +362,9 @@ try:
         )
     )
 
-    # ========================================================
+   
     # 14. CONTROLE FINAL
-    # ========================================================
+  
 
     df_clean = df_clean.cache()
 
@@ -401,9 +389,9 @@ try:
     print("Les valeurs manquantes conservées seront traitées")
     print("ultérieurement lors de la préparation du dataset ML.")
 
-    # ========================================================
+  
     # 15. ENREGISTREMENT DANS HDFS
-    # ========================================================
+   
 
     (
         df_clean.write
