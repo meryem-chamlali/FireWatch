@@ -12,10 +12,8 @@ from pathlib import Path
 
 from confluent_kafka import Producer
 
-
-# ============================================================
 # CONFIGURATION
-# ============================================================
+
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
@@ -26,7 +24,7 @@ DEFAULT_BOOTSTRAP = "localhost:9092"
 COUNTRIES = ("spain", "portugal")
 EXPECTED_YEARS = set(range(2019, 2026))
 
-# Colonnes attendues dans les fichiers NASA FIRMS
+
 REQUIRED_FIELDS = {
     "latitude", "longitude", "bright_ti4", "scan", "track",
     "acq_date", "acq_time", "satellite", "instrument",
@@ -46,10 +44,8 @@ logging.basicConfig(
 
 logger = logging.getLogger("FireWatchProducer")
 
-
-# ============================================================
 # 1. CONVERSION ET NETTOYAGE DES DONNEES
-# ============================================================
+
 
 def convert_value(field, value):
     """Convertit les valeurs numériques et traite les valeurs manquantes."""
@@ -78,9 +74,8 @@ def convert_value(field, value):
     return value
 
 
-# ============================================================
 # 2. VALIDATION DES COORDONNEES
-# ============================================================
+
 
 def validate_coordinates(data):
     """Vérifie la validité des coordonnées géographiques."""
@@ -98,9 +93,8 @@ def validate_coordinates(data):
         raise ValueError("Longitude invalide")
 
 
-# ============================================================
 # 3. CONSTRUCTION D'UN EVENEMENT
-# ============================================================
+
 
 def build_event(row, country, year):
     """Nettoie une ligne CSV et construit un événement JSON."""
@@ -115,7 +109,6 @@ def build_event(row, country, year):
 
     validate_coordinates(data)
 
-    # Préparation de la date et de l'heure d'acquisition
     event_timestamp = None
 
     if data.get("acq_date") and data.get("acq_time") is not None:
@@ -129,11 +122,10 @@ def build_event(row, country, year):
 
         event_timestamp = acquisition.isoformat()
 
-    # Ajout des métadonnées
+    
     data["country"] = country
     data["year"] = year
 
-    # Identifiant stable pour reconnaître une même détection
     raw_identity = json.dumps(
         data,
         sort_keys=True,
@@ -152,12 +144,11 @@ def build_event(row, country, year):
     }
 
 
-# ============================================================
 # 4. IDENTIFICATION AUTOMATIQUE DU PAYS ET DE L'ANNEE
-# ============================================================
+
 
 def get_country_and_year(file_path):
-    """Déduit automatiquement le pays et l'année du fichier."""
+    
 
     country = file_path.parent.name.lower()
 
@@ -190,9 +181,7 @@ def get_country_and_year(file_path):
     return country, year
 
 
-# ============================================================
 # 5. RECHERCHE AUTOMATIQUE DES 14 FICHIERS CSV
-# ============================================================
 
 def find_csv_files():
     """Recherche les 7 fichiers de chaque pays."""
@@ -240,7 +229,6 @@ def find_csv_files():
     return files
 
 
-# ============================================================
 # 6. CALLBACK DE CONFIRMATION DE LIVRAISON
 # ============================================================
 
@@ -263,9 +251,9 @@ delivery_report.delivered = 0
 delivery_report.failed = 0
 
 
-# ============================================================
+
 # 7. TRAITEMENT D'UN FICHIER CSV
-# ============================================================
+
 
 def process_file(
     file_path,
@@ -399,7 +387,6 @@ def process_file(
     return processed, rejected
 
 
-# ============================================================
 # 8. PRODUCTEUR PRINCIPAL
 # ============================================================
 
@@ -426,10 +413,9 @@ def run_producer(
 
     try:
 
-        # Recherche automatique des 14 fichiers
+        
         files = find_csv_files()
 
-        # Ne garde que les fichiers a partir de l'annee demandee
         files = [f for f in files if get_country_and_year(f)[1] >= from_year]
 
         logger.info("======================================")
@@ -439,7 +425,7 @@ def run_producer(
         logger.info("Serveur Kafka : %s", bootstrap)
         logger.info("======================================")
 
-        # Traitement de chaque fichier
+        
         for file_path in files:
 
             processed, rejected = process_file(
@@ -464,10 +450,9 @@ def run_producer(
             )
 
     finally:
-        # Ferme proprement le producteur
+       
         producer.flush(10)
 
-    # Bilan final
     logger.info("")
     logger.info("======================================")
     logger.info("BILAN FINAL DE L'INGESTION")
@@ -480,9 +465,8 @@ def run_producer(
     logger.info("======================================")
 
 
-# ============================================================
 # 9. EXECUTION DU PROGRAMME
-# ============================================================
+
 
 if __name__ == "__main__":
 
