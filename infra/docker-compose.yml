@@ -1,8 +1,7 @@
 services:
 
-  # ==================================================
   # 1. KAFKA - INGESTION DES EVENEMENTS
-  # ==================================================
+ 
   kafka:
     image: confluentinc/cp-kafka:8.1.0
     container_name: firewatch-kafka
@@ -51,10 +50,8 @@ services:
       retries: 10
       start_period: 30s
 
-
-  # ==================================================
   # 2. HDFS - NAMENODE
-  # ==================================================
+
   namenode:
     image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
     container_name: firewatch-namenode
@@ -77,9 +74,8 @@ services:
       - firewatch-net
 
 
-  # ==================================================
   # 3. HDFS - DATANODE 1
-  # ==================================================
+
   datanode1:
     image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
     container_name: firewatch-datanode1
@@ -104,9 +100,8 @@ services:
       - firewatch-net
 
 
-  # ==================================================
   # 4. HDFS - DATANODE 2
-  # ==================================================
+  
   datanode2:
     image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
     container_name: firewatch-datanode2
@@ -131,9 +126,9 @@ services:
       - firewatch-net
 
 
-  # ==================================================
+
   # 5. SPARK - MASTER
-  # ==================================================
+ 
   spark-master:
     image: apache/spark:3.5.6
     container_name: firewatch-spark-master
@@ -166,9 +161,9 @@ services:
       - firewatch-net
 
 
-  # ==================================================
+
   # 6. SPARK - WORKER 1
-  # ==================================================
+ 
   spark-worker1:
     image: apache/spark:3.5.6
     container_name: firewatch-spark-worker1
@@ -204,9 +199,8 @@ services:
       - firewatch-net
 
 
-  # ==================================================
   # 7. SPARK - WORKER 2
-  # ==================================================
+
   spark-worker2:
     image: apache/spark:3.5.6
     container_name: firewatch-spark-worker2
@@ -242,9 +236,8 @@ services:
       - firewatch-net
 
 
-  # ==================================================
   # 8. POSTGRESQL - BASE DE RESTITUTION
-  # ==================================================
+ 
   postgres:
     image: postgres:16.6
     container_name: firewatch-postgres
@@ -267,9 +260,8 @@ services:
       - firewatch-net
 
 
-# ==================================================
 # VOLUMES - STOCKAGE PERSISTANT
-# ==================================================
+
 volumes:
   kafka_data:
   hadoop_namenode:
@@ -278,9 +270,9 @@ volumes:
   postgres_data:
 
 
-# ==================================================
+
 # RESEAU COMMUN
-# ==================================================
+
 networks:
   firewatch-net:
     driver: bridge
