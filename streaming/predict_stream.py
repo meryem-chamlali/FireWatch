@@ -1,4 +1,3 @@
-"""Voie chaude : Kafka -> Structured Streaming -> modèle Spark ML -> PostgreSQL."""
 import json
 import math
 import os
@@ -11,15 +10,15 @@ from pyspark.sql import functions as F
 from pyspark.sql.types import (DoubleType, IntegerType, StringType,
                                StructField, StructType)
 
-# ============================================================
+
 # 1. CONFIGURATION
-# ============================================================
+
 BASE = os.getenv("FIREWATCH_BASE", "hdfs://namenode:9000")
 MODEL_VERSION = os.getenv("MODEL_VERSION", "balanced_v1")
 MODEL_PATH = f"{BASE}/models/firewatch_best_{MODEL_VERSION}"
 STREAM_PATH = f"{BASE}/stream/detections"
 CHECKPOINT = f"{BASE}/checkpoints/firewatch-predict"
-LIVE_START = "2025-01-01"          # avant : historique HDFS ; après : flux
+LIVE_START = "2025-01-01"          
 TOPIC = "firms.live"
 JDBC_URL = "jdbc:postgresql://postgres:5432/firewatch"
 JDBC_PROPS = {"user": "firewatch", "password": "firewatch",
@@ -36,7 +35,7 @@ SCHEMA = StructType([
     StructField("type", IntegerType()),
 ])
 
-# Mêmes variables que train_model.py
+
 NUM = [
     "detections_count", "high_conf_detections", "nh_detections", "frp_mean", "frp_max",
     "week_of_year", "month_sin", "month_cos", "history_weeks_available",
@@ -47,13 +46,13 @@ NUM = [
     "detections_sum_8w", "high_conf_ratio",
 ]
 
-# Mêmes filtres que prepare_ml_data.py
+
 WEST, SOUTH, EAST, NORTH = -9.7, 35.9, 4.6, 44.0
 
 
-# ============================================================
+
 # 2. PREPARATION DES DETECTIONS (comme dans le batch)
-# ============================================================
+
 def preparer_detections(df):
     """Filtre les détections et les affecte à une cellule de 25 km."""
     df = (df
@@ -85,9 +84,10 @@ def preparer_detections(df):
             .withColumn("week_start", F.to_date(F.date_trunc("week", "acq_date"))))
 
 
-# ============================================================
+
 # 3. VARIABLES (mêmes calculs que feature_engineering.py)
 # ============================================================
+
 def calculer_variables(spark, detections, cells, semaines_touchees):
     debut = min(semaines_touchees) - timedelta(days=7 * 8)
     fin = max(semaines_touchees)
@@ -179,16 +179,16 @@ def predire(model, seuil, variables, batch_id):
                 F.lit(int(batch_id)).cast("long").alias("batch_id")))
 
 
-# ============================================================
+
 # 4. PROGRAMME PRINCIPAL
-# ============================================================
+
 def main():
     spark = (SparkSession.builder.appName("FireWatch-Streaming-Predict")
              .config("spark.sql.shuffle.partitions", "8")
              .getOrCreate())
     spark.sparkContext.setLogLevel("WARN")
 
-    # Chargés UNE fois au démarrage : modèle, seuil, cellules, historique
+   
     model = PipelineModel.load(MODEL_PATH)
     meta = json.loads(spark.read.text(f"{MODEL_PATH}_metadata").first()[0])
     seuil = meta["threshold"]
@@ -203,22 +203,21 @@ def main():
                   .filter(F.to_date("acq_date") >= F.to_date(F.lit(LIVE_START))))
         if not lot.take(1):
             return
-        # 1) archiver le lot (réécrit à l'identique en cas de reprise)
+       
         lot.write.mode("overwrite").parquet(f"{STREAM_PATH}/batch_id={batch_id}")
 
-        # 2) semaines touchées par ce lot
+        
         semaines = [r["week_start"] for r in
                     preparer_detections(lot).select("week_start").distinct().collect()]
         if not semaines:
             return
 
-        # 3) historique + tout le flux déjà reçu
         flux = preparer_detections(
             spark.read.schema(SCHEMA).parquet(STREAM_PATH).select(SCHEMA.fieldNames())
         ).filter(F.col("acq_date") >= F.to_date(F.lit(LIVE_START)))
         detections = historique.unionByName(flux).dropDuplicates(["event_id"])
 
-        # 4) variables, prédiction, écriture
+       
         variables = calculer_variables(spark, detections, cells, semaines)
         resultat = predire(model, seuil, variables, batch_id).cache()
         resultat.write.jdbc(JDBC_URL, "predictions", mode="append", properties=JDBC_PROPS)
