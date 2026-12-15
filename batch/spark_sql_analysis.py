@@ -1,18 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-FireWatch - Analyse batch avec Spark SQL (équivalent du TP1 pour notre projet).
-
-Ce script lit les détections archivées dans HDFS et fait, dans l'ordre :
-  1. Lecture et contrôle du schéma (brut et nettoyé)
-  2. Isolation des REJETS : lignes du brut absentes du nettoyé, avec la raison du rejet
-  3. Même agrégation en DataFrame ET en SQL, puis comparaison des deux résultats
-  4. Jointure LEFT avec une petite table de référence (mois -> saison)
-  5. Plan d'exécution (explain), cache, et mesure de durée
-  6. Une erreur d'analyse volontaire, pour l'observer
-  7. Écriture : Parquet dans HDFS + tables dans PostgreSQL
-
-Lancement : voir les commandes données avec ce fichier.
-"""
 import os
 import time
 
@@ -20,9 +5,8 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.utils import AnalysisException
 
-# ============================================================
 # 0. CONFIGURATION
-# ============================================================
+
 BASE = os.getenv("FIREWATCH_BASE", "hdfs://namenode:9000")
 RAW_PATH = BASE + "/raw/detections"
 CLEAN_PATH = BASE + "/processed/clean/detections"
@@ -47,9 +31,9 @@ def titre(texte):
 
 
 try:
-    # ========================================================
+   
     # 1. LECTURE ET SCHEMA
-    # ========================================================
+  
     titre("1. LECTURE ET SCHEMA")
 
     raw = spark.read.parquet(RAW_PATH)
@@ -67,12 +51,11 @@ try:
     print("Identifiants distincts :", n_raw_ids)
     print("Lignes nettoyées       :", n_clean)
 
-    # ========================================================
     # 2. ISOLER LES REJETS (on ne les supprime pas en silence)
-    # ========================================================
+  
     titre("2. REJETS DU NETTOYAGE")
 
-    # On rejoue les mêmes conversions que clean_data.py sur le brut dédoublonné.
+  
     brut = (raw
             .withColumn("event_id", F.trim(F.col("event_id").cast("string")))
             .withColumn("country", F.lower(F.trim(F.col("country").cast("string"))))
@@ -82,8 +65,7 @@ try:
             .withColumn("frp", F.col("frp").cast("double"))
             .dropDuplicates(["event_id"]))
 
-    # Un rejet = une ligne du brut dont l'identifiant n'existe pas dans le nettoyé.
-    # left_anti : on garde les lignes de gauche SANS correspondance à droite.
+   
     rejets = brut.join(clean.select("event_id"), "event_id", "left_anti")
 
     lat, lon, frp = F.col("latitude"), F.col("longitude"), F.col("frp")
@@ -95,7 +77,7 @@ try:
                      lat.between(30, 43) & lon.between(-32, -6))
                .otherwise(F.lit(False)))
 
-    # Les raisons sont testées dans l'ordre : la première qui s'applique est retenue.
+   
     raison = (
         F.when(F.col("event_id").isNull() | (F.col("event_id") == ""), "id_manquant")
          .when(lat.isNull() | lon.isNull() | F.isnan(lat) | F.isnan(lon)
@@ -127,13 +109,13 @@ try:
                      .orderBy(F.desc("nb_lignes")))
     resume_rejets.show(truncate=False)
 
-    # ========================================================
+  
     # 3. MEME AGREGATION EN DATAFRAME ET EN SQL
-    # ========================================================
+   
     titre("3. DATAFRAME vs SQL : MEME RESULTAT ?")
 
     detections = clean.withColumn("acq_date", F.to_date("acq_date"))
-    detections.createOrReplaceTempView("detections")   # vue : pas de copie des données
+    detections.createOrReplaceTempView("detections")  
 
     stats_df = (detections.groupBy("country", "year", F.month("acq_date").alias("mois"))
                 .agg(F.count("*").alias("nb_detections"),
@@ -153,16 +135,16 @@ try:
     """
     stats_sql = spark.sql(requete)
 
-    # exceptAll garde les doublons : les deux différences doivent être vides.
+   
     d1 = stats_df.exceptAll(stats_sql).count()
     d2 = stats_sql.exceptAll(stats_df).count()
     print("Lignes DataFrame :", stats_df.count(), "| Lignes SQL :", stats_sql.count())
     print("Différences DataFrame - SQL :", d1, "| SQL - DataFrame :", d2)
     print("Résultats identiques :", d1 == 0 and d2 == 0)
 
-    # ========================================================
+
     # 4. JOINTURE LEFT AVEC UNE TABLE DE REFERENCE
-    # ========================================================
+
     titre("4. JOINTURE : MOIS -> SAISON")
 
     saisons = spark.createDataFrame(
@@ -172,7 +154,7 @@ try:
          (9, "automne"), (10, "automne"), (11, "automne")],
         "mois INT, saison STRING")
 
-    # LEFT : on garde toutes les lignes de stats même si le mois n'avait pas de saison.
+ 
     stats = stats_df.join(saisons, "mois", "left")
     print("Lignes avant jointure :", stats_df.count(), "| après :", stats.count(),
           "(doit être égal : une saison par mois)")
@@ -185,9 +167,9 @@ try:
           .agg(F.sum("nb_detections").alias("nb_detections"))
           .orderBy("country", F.desc("nb_detections")).show())
 
-    # ========================================================
+ 
     # 5. PLAN D'EXECUTION, CACHE ET DUREES
-    # ========================================================
+
     titre("5. EXPLAIN, CACHE ET DUREES")
 
     print("--- Plan de la requête SQL ---")
@@ -200,16 +182,16 @@ try:
 
     sans_cache = duree(detections)
     detections.cache()
-    detections.count()                      # première action : remplit le cache
+    detections.count()                      
     avec_cache = duree(detections)
     print("Durée sans cache : %.2f s | avec cache : %.2f s" % (sans_cache, avec_cache))
     print("Niveau de stockage :", detections.storageLevel)
     print("Remarque : une seule mesure ne prouve rien (démarrage JVM, caches système).")
     detections.unpersist()
 
-    # ========================================================
+  
     # 6. ERREUR D'ANALYSE VOLONTAIRE
-    # ========================================================
+
     titre("6. ERREUR VOLONTAIRE : COLONNE INEXISTANTE")
     try:
         detections.select("country", "frpp").show(3)
@@ -218,9 +200,9 @@ try:
         print("Le nom 'frpp' est une simple chaîne pour Python : c'est Spark qui")
         print("vérifie le schéma. La colonne s'appelle 'frp'.")
 
-    # ========================================================
+  
     # 7. ECRITURE : HDFS (Parquet) ET POSTGRESQL
-    # ========================================================
+
     titre("7. ECRITURE")
 
     qualite = spark.createDataFrame(
@@ -236,7 +218,7 @@ try:
     print("Parquet écrit dans :", OUT_BASE)
 
     if WRITE_PG:
-        # overwrite : la table est recréée à chaque exécution du batch.
+       
         stats.write.jdbc(JDBC_URL, "batch_stats_mensuelles", mode="overwrite",
                          properties=JDBC_PROPS)
         resume_rejets.write.jdbc(JDBC_URL, "batch_rejets_resume", mode="overwrite",
