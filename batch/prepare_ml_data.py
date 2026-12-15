@@ -1,24 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-FireWatch - prepare_ml_data.py (v2) : base cellule x semaine + cible.
-
-Problemes de la version precedente et corrections :
-  1. Cible trop rare (0,18 % de positifs) : elle ne retenait que confidence = 'h'.
-     -> cible = au moins une detection de type 0 de confiance NOMINALE OU HAUTE
-        la semaine suivante (reglable : LABEL_MIN_LEVEL = 1 nominale, 2 haute).
-  2. Les detections de type 1 et 2 (volcans, sources statiques) etaient lues
-     puis agregees. -> seul le type 0 (feu de vegetation) est conserve.
-  3. Iles Canaries incluses (a plus de 1000 km, regime different).
-     -> detections hors boite iberique exclues.
-  4. Catalogue de cellules construit a partir des detections (une cellule sans
-     detection n'existait pas, et la cible depend de l'annee de test).
-     -> si GRID_PATH existe (grid_cells_25km.csv du collecteur), TOUTES les
-        cellules terrestres sont utilisees ; sinon repli sur les detections.
-  5. Nouveaux comptages : nh_detections (nominale ou haute), conserves
-     avec detections_count et high_conf_detections pour le feature engineering.
-
-Compatible Python 3.8 (image Spark du cluster).
-"""
 from __future__ import print_function
 
 import os
@@ -29,18 +8,17 @@ from pyspark.sql import functions as F
 from pyspark.sql.types import DateType, DoubleType, StructField, StructType
 from pyspark.sql.functions import udf
 
-# ============================================================
 # 1. CONFIGURATION (modifiable par variables d'environnement)
-# ============================================================
+
 BASE = os.getenv("FIREWATCH_BASE", "hdfs://namenode:9000")
 INPUT_PATH = os.getenv("INPUT_PATH", BASE + "/processed/clean/detections")
 OUTPUT_PATH = os.getenv("OUTPUT_PATH", BASE + "/processed/ml/base")
 GRID_PATH = os.getenv("GRID_PATH", BASE + "/reference/grid_cells_25km.csv")
 
 COUNTRIES = ["SPAIN", "PORTUGAL"]
-TARGET_TYPE = 0                                   # feu de vegetation presume
-LABEL_MIN_LEVEL = int(os.getenv("LABEL_MIN_LEVEL", "1"))   # 1 = nominale+haute, 2 = haute seule
-# Boite iberique + Baleares (exclut Canaries, Madere, Acores)
+TARGET_TYPE = 0                                  
+LABEL_MIN_LEVEL = int(os.getenv("LABEL_MIN_LEVEL", "1"))   
+
 WEST, SOUTH, EAST, NORTH = -9.7, 35.9, 4.6, 44.0
 
 GRID_SIZE_METERS = 25000
@@ -53,9 +31,8 @@ print("\n" + "=" * 75)
 print(" FIREWATCH - PREPARATION DES DONNEES ML (v2)")
 print("=" * 75)
 
-# ============================================================
 # 2. LECTURE ET NETTOYAGE
-# ============================================================
+
 print("\n[1/8] Lecture des detections nettoyees...")
 df = spark.read.parquet(INPUT_PATH)
 
@@ -67,7 +44,7 @@ if "frp" not in df.columns:
     df = df.withColumn("frp", F.lit(None).cast("double"))
 
 conf = F.lower(F.trim(F.col("confidence").cast("string")))
-conf_num = conf.cast("double")                      # produits MODIS (0-100)
+conf_num = conf.cast("double")                     
 level = (
     F.when(conf.isin("h", "high"), 2)
     .when(conf.isin("n", "nominal"), 1)
@@ -92,8 +69,8 @@ df = df.filter(
     F.col("acq_date").isNotNull()
     & F.col("country").isin(COUNTRIES)
     & F.col("longitude").between(WEST, EAST)
-    & F.col("latitude").between(SOUTH, NORTH)       # exclut les Canaries
-    & (F.col("type") == TARGET_TYPE)                # exclut types 1, 2, 3
+    & F.col("latitude").between(SOUTH, NORTH)       
+    & (F.col("type") == TARGET_TYPE)                
     & F.col("confidence_level").isNotNull()
 )
 n_kept = df.count()
@@ -106,9 +83,8 @@ df.groupBy(F.year("acq_date").alias("annee")).count().orderBy("annee").show(20)
 print("Repartition par niveau de confiance (0 faible, 1 nominale, 2 haute) :")
 df.groupBy("confidence_level").count().orderBy("confidence_level").show()
 
-# ============================================================
 # 3. SEMAINES COMPLETES
-# ============================================================
+
 print("[2/8] Determination des semaines completes...")
 st = df.agg(F.min("acq_date").alias("a"), F.max("acq_date").alias("b")).first()
 min_date, max_date = st["a"], st["b"]
@@ -122,9 +98,9 @@ if last_source_week < first_week:
 print("Premiere semaine : %s | derniere source : %s | derniere cible : %s"
       % (first_week, last_source_week, last_target_week))
 
-# ============================================================
+
 # 4. PROJECTION + GRILLE 25 KM
-# ============================================================
+
 print("\n[3/8] Projection EPSG:4326 -> EPSG:3035...")
 _tr = None
 
@@ -155,9 +131,9 @@ df = (
     .withColumn("cell_id", F.concat_ws("_", F.col("grid_x").cast("string"), F.col("grid_y").cast("string")))
 )
 
-# ============================================================
+
 # 5. CATALOGUE DES CELLULES
-# ============================================================
+
 print("\n[4/8] Catalogue des cellules...")
 use_grid = False
 try:
@@ -192,9 +168,8 @@ cells.groupBy("country").count().orderBy("country").show()
 outside = df.join(cells.select("cell_id"), "cell_id", "left_anti").count()
 print("Detections hors cellules du catalogue (ignorees) : {:,}".format(outside))
 
-# ============================================================
 # 6. AGREGATION HEBDOMADAIRE
-# ============================================================
+
 print("\n[5/8] Agregation hebdomadaire...")
 weekly = (
     df.withColumn("week_start", F.to_date(F.date_trunc("week", F.col("acq_date"))))
@@ -223,9 +198,8 @@ base = (
 )
 print("Cellules x semaines attendues : {:,} x {:,}".format(cell_count, len(weeks)))
 
-# ============================================================
 # 7. CIBLE : detection (type 0, confiance >= LABEL_MIN_LEVEL) la semaine suivante
-# ============================================================
+
 print("\n[6/8] Creation de la cible (niveau minimal = %d)..." % LABEL_MIN_LEVEL)
 base = base.withColumn(
     "label_count",
@@ -245,9 +219,8 @@ base = (
     .cache()
 )
 
-# ============================================================
 # 8. VALIDATION + SAUVEGARDE
-# ============================================================
+
 print("\n[7/8] Validation...")
 total = base.count()
 bad_h = base.filter(F.datediff("target_week_start", "week_start") != 7).count()
