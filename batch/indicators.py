@@ -22,9 +22,8 @@ from pyspark.sql.functions import (
 from pyspark import StorageLevel
 
 
-# ============================================================
 # 1. INITIALISATION DE SPARK
-# ============================================================
+
 
 spark = (
     SparkSession.builder
@@ -35,9 +34,8 @@ spark = (
 spark.sparkContext.setLogLevel("WARN")
 
 
-# ============================================================
 # 2. CHEMINS HDFS
-# ============================================================
+
 
 input_path = "hdfs://namenode:9000/processed/clean/detections"
 
@@ -45,21 +43,10 @@ output_base = "hdfs://namenode:9000/processed/indicators"
 
 df = None
 
-
-# ============================================================
 # 3. FONCTION COMMUNE POUR ENREGISTRER LES INDICATEURS
-# ============================================================
 
 def save_indicator(dataframe, indicator_name, preview_rows=20):
 
-    """
-    Enregistre un indicateur dans HDFS au format Parquet Snappy.
-
-    - Met temporairement le résultat en cache.
-    - Affiche un aperçu.
-    - Enregistre le résultat dans HDFS.
-    - Libère le cache après utilisation.
-    """
 
     output_path = f"{output_base}/{indicator_name}"
 
@@ -92,9 +79,9 @@ def save_indicator(dataframe, indicator_name, preview_rows=20):
 
 try:
 
-    # ========================================================
+   
     # 4. LECTURE DES DONNEES NETTOYEES
-    # ========================================================
+  
 
     print("\n========== FIREWATCH : ANALYSE DES INDICATEURS ==========")
 
@@ -126,9 +113,8 @@ try:
     print(f"\nNombre total de détections : {total}")
 
 
-    # ========================================================
     # A. REPARTITION PAR PAYS ET PAR ANNEE
-    # ========================================================
+ 
 
     country_year = (
         df
@@ -161,9 +147,8 @@ try:
     )
 
 
-    # ========================================================
     # B. EVOLUTION MENSUELLE
-    # ========================================================
+   
 
     monthly = (
         df
@@ -189,9 +174,8 @@ try:
     )
 
 
-    # ========================================================
     # C. ANALYSE SAISONNIERE GLOBALE
-    # ========================================================
+   
 
     seasonal = (
         df
@@ -233,9 +217,8 @@ try:
     )
 
 
-    # ========================================================
     # D. STATISTIQUES FRP PAR PAYS
-    # ========================================================
+ 
 
     frp_stats = (
         df
@@ -266,9 +249,8 @@ try:
     )
 
 
-    # ========================================================
     # E. REPARTITION DES NIVEAUX DE CONFIANCE
-    # ========================================================
+
 
     confidence_stats = (
         df
@@ -285,9 +267,8 @@ try:
     )
 
 
-    # ========================================================
     # F. REPARTITION JOUR / NUIT
-    # ========================================================
+  
 
     daynight_stats = (
         df
@@ -304,10 +285,9 @@ try:
     )
 
 
-    # ========================================================
+  
     # G. REPARTITION SELON LE TYPE DE DETECTION
-    # ========================================================
-
+   
     type_stats = (
         df
         .groupBy("country", "type")
@@ -322,10 +302,8 @@ try:
         20
     )
 
-
-    # ========================================================
     # H. CORRELATIONS ENTRE VARIABLES THERMIQUES
-    # ========================================================
+  
 
     correlations = df.select(
         corr(
@@ -351,9 +329,8 @@ try:
     )
 
 
-    # ========================================================
     # I. ANALYSE DES DETECTIONS FRP EXTREMES
-    # ========================================================
+  
 
     extreme_stats = (
         df
@@ -370,9 +347,8 @@ try:
     )
 
 
-    # ========================================================
     # J. EVOLUTION ANNUELLE GLOBALE
-    # ========================================================
+  
 
     annual_global = (
         df
@@ -397,12 +373,7 @@ try:
     )
 
 
-    # ========================================================
     # K. ANALYSE GEOGRAPHIQUE EXPLORATOIRE
-    # ========================================================
-
-    # Grille approximative de 1 degré.
-    # Cette grille n'est PAS la grille définitive de 25 x 25 km.
 
     geographic = (
         df
@@ -443,10 +414,8 @@ try:
     )
 
 
-    # ========================================================
     # L. REPARTITION TRIMESTRIELLE
-    # ========================================================
-
+ 
     quarterly = (
         df
         .filter(col("acq_date").isNotNull())
@@ -470,10 +439,8 @@ try:
         50
     )
 
-
-    # ========================================================
     # M. DETECTIONS DE CONFIANCE ELEVEE PAR PAYS ET ANNEE
-    # ========================================================
+
 
     high_confidence_year = (
         df
@@ -504,10 +471,7 @@ try:
         30
     )
 
-
-    # ========================================================
     # N. ANALYSE SAISONNIERE PAR ANNEE
-    # ========================================================
 
     seasonal_year = (
         df
@@ -560,10 +524,8 @@ try:
         50
     )
 
-
-    # ========================================================
     # O. EVOLUTION HEBDOMADAIRE
-    # ========================================================
+  
 
     weekly = (
         df
@@ -603,9 +565,7 @@ try:
     )
 
 
-    # ========================================================
     # P. TAUX DE DETECTIONS DE CONFIANCE ELEVEE
-    # ========================================================
 
     confidence_rate = (
         df
@@ -636,11 +596,8 @@ try:
         20
     )
 
-
-    # ========================================================
     # Q. DISTRIBUTION STATISTIQUE DU FRP
-    # ========================================================
-
+  
     frp_distribution = (
         df
         .groupBy("country")
@@ -684,9 +641,7 @@ try:
     )
 
 
-    # ========================================================
     # 5. BILAN FINAL
-    # ========================================================
 
     print("\n================================================")
     print("FIREWATCH : ANALYSE DES INDICATEURS TERMINEE !")
