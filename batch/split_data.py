@@ -1,9 +1,8 @@
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-# ============================================================
 # 1. CONFIGURATION
-# ============================================================
+
 
 INPUT_PATH = "hdfs://namenode:9000/processed/ml/features"
 
@@ -15,9 +14,8 @@ TRAIN_YEARS = list(range(2019, 2024))
 VALIDATION_YEARS = [2024]
 TEST_YEARS = [2025]
 
-# ============================================================
 # 2. INITIALISATION DE SPARK
-# ============================================================
+
 
 spark = (
     SparkSession.builder
@@ -33,9 +31,8 @@ try:
     print(" FIREWATCH - TEMPORAL DATA SPLITTING")
     print("==============================================\n")
 
-    # ========================================================
     # 3. LECTURE DES DONNEES
-    # ========================================================
+  
 
     df = spark.read.parquet(INPUT_PATH)
 
@@ -82,9 +79,8 @@ try:
         )
     )
 
-    # ========================================================
+  
     # 4. VALIDATION DES DONNEES
-    # ========================================================
 
     # Vérifier les valeurs nulles
 
@@ -141,9 +137,8 @@ try:
 
     print("\nVérifications des données réussies.")
 
-    # ========================================================
     # 5. VERIFICATION DES ANNEES
-    # ========================================================
+  
 
     available_years = sorted(
         row["target_year"]
@@ -180,9 +175,8 @@ try:
             f"Années attendues absentes : {missing_years}"
         )
 
-    # ========================================================
     # 6. DECOUPAGE CHRONOLOGIQUE
-    # ========================================================
+   
 
     train_df = df.filter(
         F.col("target_year").isin(TRAIN_YEARS)
@@ -196,9 +190,8 @@ try:
         F.col("target_year").isin(TEST_YEARS)
     )
 
-    # ========================================================
     # 7. VERIFICATION DES TROIS ENSEMBLES
-    # ========================================================
+
 
     train_count = train_df.count()
     validation_count = validation_df.count()
@@ -244,9 +237,8 @@ try:
             F.max("target_week_start").alias("date_max")
         ).show()
 
-    # ========================================================
+   
     # 8. DISTRIBUTION DES LABELS
-    # ========================================================
 
     for name, dataset in [
         ("TRAIN", train_df),
@@ -272,9 +264,9 @@ try:
             F.round(100 * F.col("count") / F.lit(total), 2)
         ).show()
 
-    # ========================================================
+    
     # 9. ENREGISTREMENT DANS HDFS
-    # ========================================================
+   
 
     print("\nEnregistrement des données dans HDFS...")
 
@@ -299,9 +291,9 @@ try:
         .parquet(TEST_PATH)
     )
 
-    # ========================================================
+
     # 10. VERIFICATION DES FICHIERS ENREGISTRES
-    # ========================================================
+    
 
     train_saved = spark.read.parquet(TRAIN_PATH)
     validation_saved = spark.read.parquet(VALIDATION_PATH)
@@ -316,9 +308,9 @@ try:
     if test_saved.count() != test_count:
         raise ValueError("Erreur lors de la sauvegarde du test.")
 
-    # ========================================================
+
     # 11. BILAN FINAL
-    # ========================================================
+ 
 
     print("\n==============================================")
     print(" DECOUPAGE TERMINE AVEC SUCCES")
