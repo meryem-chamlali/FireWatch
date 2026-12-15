@@ -1,18 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-FireWatch - equilibrage des jeux d'entrainement/validation/test a ~45 % de positifs.
-
-POURQUOI ICI ET PAS DANS prepare_ml_data.py :
-  feature_engineering.py calcule des lags et des fenetres glissantes semaine apres semaine.
-  Si on supprimait des lignes avant, les semaines manquantes fausseraient ces variables.
-  L'equilibrage se fait donc APRES le feature engineering, sur les jeux deja decoupes.
-
-Methode : on garde TOUS les positifs et un echantillon deterministe (hash de cell_id + week_start)
-des negatifs, pour que positifs / total = TARGET_RATE (0,45 par defaut), dans chaque jeu.
-
-Entree  : /processed/ml/splits/{train,validation,test}
-Sortie  : /processed/ml/splits_balanced/{train,validation,test}
-"""
 from __future__ import print_function
 
 import os
