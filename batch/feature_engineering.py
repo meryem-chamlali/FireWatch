@@ -2,16 +2,13 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
 
-# ============================================================
 # 1. CONFIGURATION
-# ============================================================
+
 
 INPUT_PATH = "hdfs://namenode:9000/processed/ml/base"
 OUTPUT_PATH = "hdfs://namenode:9000/processed/ml/features"
 
-# ============================================================
 # 2. INITIALISATION DE SPARK
-# ============================================================
 
 spark = (
     SparkSession.builder
@@ -25,9 +22,8 @@ print("\n==============================================")
 print(" FIREWATCH - FEATURE ENGINEERING")
 print("==============================================\n")
 
-# ============================================================
 # 3. LECTURE DES DONNEES
-# ============================================================
+
 
 df = spark.read.parquet(INPUT_PATH)
 
@@ -36,9 +32,7 @@ print("Nombre de lignes initial :", df.count())
 print("\nColonnes disponibles :")
 df.printSchema()
 
-# ============================================================
 # 4. VERIFICATION DES COLONNES
-# ============================================================
 
 required_columns = [
     "cell_id",
@@ -63,9 +57,8 @@ if missing_columns:
         f"Colonnes manquantes dans les donnees : {missing_columns}"
     )
 
-# ============================================================
 # 5. VERIFICATION DES DONNEES
-# ============================================================
+
 
 # Conversion des dates si nécessaire
 df = (
@@ -141,9 +134,9 @@ if invalid_labels > 0:
 
 print("\nVérifications initiales réussies.")
 
-# ============================================================
+
 # 6. PREPARATION DES VARIABLES DE BASE
-# ============================================================
+
 
 df = (
     df
@@ -169,9 +162,6 @@ df = (
     )
 )
 
-# FRP = 0 uniquement lorsqu'il n'y a aucune détection.
-# Si des détections existent mais que la FRP est manquante,
-# on conserve la valeur NULL.
 
 df = (
     df
@@ -201,9 +191,8 @@ df = df.withColumn(
     ).otherwise(0)
 )
 
-# ============================================================
 # 7. VARIABLES TEMPORELLES
-# ============================================================
+
 
 df = (
     df
@@ -237,9 +226,8 @@ df = (
 
 print("\nVariables temporelles créées.")
 
-# ============================================================
 # 8. DEFINITION DES FENETRES TEMPORELLES
-# ============================================================
+
 
 window_cell = (
     Window
@@ -253,12 +241,10 @@ window_4w = window_cell.rowsBetween(-3, 0)
 
 window_8w = window_cell.rowsBetween(-7, 0)
 
-# ============================================================
 # 9. DISPONIBILITE DE L'HISTORIQUE
-# ============================================================
 
 # Nombre de semaines précédentes réellement disponibles.
-# La valeur est plafonnée à 4 car nous utilisons des lags de 1 à 4.
+
 
 df = df.withColumn(
     "history_weeks_available",
@@ -268,12 +254,7 @@ df = df.withColumn(
     )
 )
 
-# ============================================================
 # 10. VARIABLES RETARDEES (LAGS)
-# ============================================================
-
-# Les lags représentent les informations des semaines précédentes.
-# Ils ne doivent jamais utiliser les données des semaines futures.
 
 df = (
     df
@@ -319,10 +300,6 @@ df = (
     )
 )
 
-# Remplacement des lags manquants par zéro.
-# history_weeks_available permet de distinguer l'absence
-# d'historique d'une semaine réellement sans détection.
-
 lag_columns = [
     "detections_prev_week",
     "detections_lag_2",
@@ -342,18 +319,13 @@ for column in lag_columns:
 
 print("\nVariables retardées créées.")
 
-# ============================================================
 # 11. VARIABLES GLISSANTES (ROLLING WINDOWS)
-# ============================================================
 
-# ---------- Fenêtre de 2 semaines ----------
 
 df = df.withColumn(
     "detections_2weeks",
     F.sum("detections_count").over(window_2w)
 )
-
-# ---------- Fenêtre de 4 semaines ----------
 
 df = (
     df
@@ -386,19 +358,15 @@ df = (
     )
 )
 
-# ---------- Fenêtre de 8 semaines ----------
+
 
 df = df.withColumn(
     "detections_sum_8w",
     F.sum("detections_count").over(window_8w)
 )
 
-# ============================================================
 # 12. VARIABLES COMPLEMENTAIRES
-# ============================================================
 
-# Rapport entre les détections de confiance élevée
-# et le nombre total de détections de la semaine.
 
 df = df.withColumn(
     "high_conf_ratio",
@@ -417,9 +385,8 @@ df = df.withColumn(
      .otherwise(0)
 )
 
-# ============================================================
 # 13. VALIDATION DES VARIABLES CREEES
-# ============================================================
+
 
 feature_columns = [
     "month",
@@ -447,9 +414,6 @@ feature_columns = [
     "has_detection"
 ]
 
-# Vérification des valeurs nulles dans les variables
-# qui doivent obligatoirement être renseignées.
-
 for column in feature_columns:
     null_count = df.filter(F.col(column).isNull()).count()
 
@@ -458,15 +422,10 @@ for column in feature_columns:
             f"La variable {column} contient {null_count} valeurs nulles."
         )
 
-# Les variables FRP glissantes peuvent rester nulles :
-# cela indique que la FRP n'était pas disponible pour
-# les détections concernées dans la fenêtre.
 
 print("\nValidation des variables terminée.")
 
-# ============================================================
 # 14. VERIFICATION DE LA DISTRIBUTION DES LABELS
-# ============================================================
 
 print("\nDistribution des labels :")
 
@@ -477,9 +436,8 @@ print("\nDistribution des labels :")
     .show()
 )
 
-# ============================================================
+
 # 15. STATISTIQUES DES VARIABLES CREEES
-# ============================================================
 
 print("\nStatistiques descriptives des principales variables :")
 
@@ -494,9 +452,7 @@ df.select(
     "history_weeks_available"
 ).describe().show()
 
-# ============================================================
 # 16. ENREGISTREMENT DANS HDFS
-# ============================================================
 
 (
     df.write
@@ -513,9 +469,7 @@ print("Nombre final de lignes :", df.count())
 print("Nombre de variables :", len(df.columns))
 print("Chemin de sortie :", OUTPUT_PATH)
 
-# ============================================================
 # 17. AFFICHAGE D'UN APERCU
-# ============================================================
 
 print("\nAperçu des données finales :")
 
