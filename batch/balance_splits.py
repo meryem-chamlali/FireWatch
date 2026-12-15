@@ -26,7 +26,7 @@ for name in ("train", "validation", "test"):
         raise ValueError("%s : aucun positif" % name)
     keep_neg = int(pos * (1.0 - TARGET_RATE) / TARGET_RATE)
     frac = min(1.0, keep_neg / float(neg))
-    # tirage deterministe, reproductible : hash(cell_id, week_start) normalise dans [0, 1)
+   
     u = (F.abs(F.hash("cell_id", "week_start")) % F.lit(1000000)) / F.lit(1000000.0)
     out = df.filter((F.col(LABEL) == 1) | (u < F.lit(frac)))
     out.write.mode("overwrite").parquet("%s/%s" % (OUT_DIR, name))
