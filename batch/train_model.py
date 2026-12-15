@@ -1,6 +1,3 @@
-# -*- coding: utf-8 -*-
-"""FireWatch - ML : entrainement et comparaison de LR / RF / GBT, tuning du meilleur,
-sauvegarde du PipelineModel et rapport PNG (methode proche du TP2)."""
 from __future__ import print_function
 
 import json
@@ -16,17 +13,17 @@ from pyspark.ml.tuning import ParamGridBuilder
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-# ============================================================ 1. CONFIGURATION
+#  1. CONFIGURATION
 BASE = os.getenv("FIREWATCH_BASE", "hdfs://namenode:9000")
-SPLITS_DIR = os.getenv("SPLITS_DIR", "splits_balanced")            # "splits_balanced" pour la version a 45 %
+SPLITS_DIR = os.getenv("SPLITS_DIR", "splits_balanced")            
 VERSION = os.getenv("MODEL_VERSION", "balanced_v1")
 TRAIN_PATH = "%s/processed/ml/%s/train" % (BASE, SPLITS_DIR)
 VALID_PATH = "%s/processed/ml/%s/validation" % (BASE, SPLITS_DIR)
 TEST_PATH = "%s/processed/ml/%s/test" % (BASE, SPLITS_DIR)
 MODEL_PATH = "%s/models/firewatch_best_%s" % (BASE, VERSION)
 REPORT_DIR = os.getenv("REPORT_DIR", "/tmp/firewatch_reports")
-WEIGHT_POWER = float(os.getenv("CLASS_WEIGHT_POWER", "0.5"))   # poids positif = (neg/pos) ** 0.5
-F_BETA = float(os.getenv("F_BETA", "1"))                        # >1 : privilegie le rappel
+WEIGHT_POWER = float(os.getenv("CLASS_WEIGHT_POWER", "0.5"))   
+F_BETA = float(os.getenv("F_BETA", "1"))                       
 MIN_PRECISION = float(os.getenv("MIN_PRECISION", "0"))
 SEED = 42
 
@@ -45,7 +42,8 @@ spark = SparkSession.builder.appName("FireWatch-Train-Compare-Tune").getOrCreate
 spark.sparkContext.setLogLevel("WARN")
 print("\n" + "=" * 70 + "\n FIREWATCH - ENTRAINEMENT, COMPARAISON ET TUNING (LR / RF / GBT)\n" + "=" * 70)
 
-# ============================================================ 2. DONNEES
+# 2. DONNEES
+
 raw_train = spark.read.parquet(TRAIN_PATH)
 LABEL_SRC = "cible" if "cible" in raw_train.columns else "label"
 NUM = [c for c in NUM_CANDIDATES if c in raw_train.columns]
@@ -80,7 +78,7 @@ def add_weight(df):
 
 train, valid, test = add_weight(train), add_weight(valid), add_weight(test)
 
-# ============================================================ 3. PREPARATION (ajustee sur train)
+#  3. PREPARATION (ajustee sur train)
 IMP = [c + "_imp" for c in NUM]
 prep_stages = [
     Imputer(strategy="median", inputCols=NUM, outputCols=IMP),
@@ -92,14 +90,14 @@ prep_stages = [
                     handleInvalid="keep"),
     StandardScaler(inputCol="features_raw", outputCol="features_std", withMean=False, withStd=True),
 ]
-prep_model = Pipeline(stages=prep_stages).fit(train)          # fit() sur train uniquement
+prep_model = Pipeline(stages=prep_stages).fit(train)          
 train_t = prep_model.transform(train).cache()
 valid_t = prep_model.transform(valid).cache()
 test_t = prep_model.transform(test).cache()
 train_t.count()
 
 
-# ============================================================ 4. LES TROIS MODELES
+#  4. LES TROIS MODELES
 def make_clf(name):
     if name == "LR":
         return LogisticRegression(labelCol="label", featuresCol="features_std", weightCol="weight",
@@ -125,7 +123,7 @@ def param_grid(name, clf):
     return g.build()
 
 
-# ============================================================ 5. METRIQUES (calculees sur le driver)
+# 5. METRIQUES (calculees sur le driver)
 def scores(model_or_clf_model, df_t):
     """Retourne (y, p) : etiquette reelle et probabilite de la classe 1."""
     rows = (model_or_clf_model.transform(df_t)
@@ -179,7 +177,7 @@ def full_eval(y, p, thr):
     return m, (prec, rec)
 
 
-# ============================================================ 6. ENTRAINEMENT ET COMPARAISON
+# 6. ENTRAINEMENT ET COMPARAISON
 print("\n--- Entrainement des trois modeles (train) ---")
 fitted, results, curves = {}, {}, {}
 for name in ("LR", "RF", "GBT"):
@@ -187,7 +185,7 @@ for name in ("LR", "RF", "GBT"):
     clf_model = make_clf(name).fit(train_t)
     fitted[name] = clf_model
     yv, pv = scores(clf_model, valid_t)
-    thr = choose_threshold(yv, pv)                      # seuil choisi sur la VALIDATION
+    thr = choose_threshold(yv, pv)                     
     mv, _ = full_eval(yv, pv, thr)
     yt, pt = scores(clf_model, test_t)
     mt, cur = full_eval(yt, pt, thr)
@@ -197,7 +195,7 @@ for name in ("LR", "RF", "GBT"):
           % (name, mv["pr_auc"], mt["pr_auc"], mt["precision"], mt["recall"], mt["f1"], thr,
              results[name]["seconds"]))
 
-# reference simple (persistance) sur le test
+
 ytest = np.array([r["y"] for r in test.select(F.col("label").alias("y")).collect()])
 base_flag = np.array([r["b"] for r in test.select((F.col(BASELINE_COL) > 0).cast("int").alias("b")).collect()])
 baseline = at_threshold(ytest, base_flag)
@@ -208,7 +206,7 @@ best_name = sorted(results, key=lambda n: (results[n]["val"]["pr_auc"], results[
                    reverse=True)[0]
 print("\nMeilleur modele (PR-AUC validation) : %s" % best_name)
 
-# ============================================================ 7. TUNING DU MEILLEUR
+# 7. TUNING DU MEILLEUR
 print("\n--- Tuning de %s (ParamGridBuilder, evalue sur la validation 2024) ---" % best_name)
 clf = make_clf(best_name)
 grid = param_grid(best_name, clf)
@@ -235,7 +233,7 @@ print("AVANT tuning : PR-AUC %.4f P %.3f R %.3f F1 %.3f" % (before["pr_auc"], be
 print("APRES tuning : PR-AUC %.4f P %.3f R %.3f F1 %.3f" % (tuned_test["pr_auc"], tuned_test["precision"],
                                                           tuned_test["recall"], tuned_test["f1"]))
 
-# ============================================================ 8. MODELE FINAL (train + validation) ET SAUVEGARDE
+# 8. MODELE FINAL (train + validation) ET SAUVEGARDE
 print("\n--- Modele final : train + validation, hyperparametres retenus ---")
 final_clf = make_clf(best_name).copy(best_tuned["map"])
 final_model = Pipeline(stages=prep_stages + [final_clf]).fit(train.union(valid))
@@ -254,7 +252,7 @@ spark.createDataFrame([(json.dumps(meta),)], ["json"]).coalesce(1).write.mode("o
     .text(MODEL_PATH + "_metadata")
 print("Modele sauvegarde : %s" % MODEL_PATH)
 
-# ============================================================ 9. RAPPORT PNG
+#  9. RAPPORT PNG
 try:
     import matplotlib
     matplotlib.use("Agg")
@@ -279,7 +277,7 @@ if plt is not None:
         ax.set_xticklabels(["pred 0", "pred 1"]); ax.set_yticklabels(["reel 0", "reel 1"])
         ax.set_title(title, fontsize=10)
 
-    # ---- figure 1 : comparaison des trois modeles (test)
+    # figure 1 : comparaison des trois modeles (test)
     fig = plt.figure(figsize=(15, 10))
     for i, n in enumerate(names):
         cm_plot(fig.add_subplot(2, 3, i + 1), results[n]["test"],
@@ -313,7 +311,7 @@ if plt is not None:
     p1 = os.path.join(REPORT_DIR, "01_comparaison_modeles_%s.png" % VERSION)
     fig.savefig(p1, dpi=130); plt.close(fig)
 
-    # ---- figure 2 : tuning + modele final + importance des variables
+    # figure 2 : tuning + modele final + importance des variables
     fig, axes = plt.subplots(1, 3, figsize=(16, 5))
     ax = axes[0]
     keys = ["precision", "recall", "f1", "pr_auc"]
