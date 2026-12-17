@@ -175,3 +175,17 @@ docker compose down -v
 ```
 
 **Attention :** cette dernière commande supprime les données stockées dans les volumes Docker.
+
+## 11. Équipe
+Projet académique réalisé par une équipe de trois étudiants :
+- Chaimae Boulaid
+- Hassna Elbahmani
+- Meryem Chamlali
+## 12. Source des données
+NASA FIRMS – Fire Information for Resource Management System
+
+https://firms.modaps.eosdis.nasa.gov/
+
+Données satellitaires utilisées : VIIRS (Visible Infrared Imaging Radiometer Suite).
+
+FireWatch – Une plateforme Big Data combinant Kafka, HDFS, Apache Spark, Machine Learning, PostgreSQL et Streamlit pour la surveillance de l'activité thermique et l'estimation des risques de futures détections satellitaires.
