@@ -56,28 +56,7 @@ Les algorithmes étudiés sont :
 
 Les prédictions sont enregistrées dans PostgreSQL et affichées dans un tableau de bord Streamlit.
 
-## 4. Structure du projet
 
-```text
-FireWatch/
-├── ingestion/
-│   ├── producer.py
-│   └── consumer.py
-├── streaming/
-│   └── predict_stream.py
-├── batch/
-│   └── explore_data.py
-├── ml/
-│   ├── prepare_ml_data.py
-│   ├── feature_engineering.py
-│   ├── split_data.py
-│   ├── balance_splits.py
-│   └── train_model.py
-├── dashboard/
-│   └── app.py
-├── docker-compose.yml
-└── README.md
-```
 
 ## 5. Installation et lancement
 
